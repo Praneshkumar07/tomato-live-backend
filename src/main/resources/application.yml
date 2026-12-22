@@ -1,0 +1,31 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/tomato}
+    username: ${DATABASE_USER:tomato}
+    password: ${DATABASE_PASSWORD:tomato_dev_password}
+  jpa:
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema; Hibernate only verifies it matches
+    open-in-view: false    # Prevents holding DB connections open during HTTP rendering
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+  threads:
+    virtual:
+      enabled: true        # Java 23 virtual threads: handles thousands of SSE streams cheaply
+
+springdoc:
+  swagger-ui:
+    path: /docs            # Required by the brief: OpenAPI docs at /docs
+
+tomato:
+  jwt:
+    secret: ${JWT_SECRET:tomato-live-super-secret-key-min-32-chars-2026}
+    expiration-seconds: 86400
+  eval:
+    enabled: ${EVAL_HOOKS_ENABLED:true}   # Env flag required for POST /api/eval/actors
+  payment:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
