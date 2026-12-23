@@ -3,6 +3,7 @@ package com.tomato.live.order;
 import com.tomato.live.auth.Role;
 import com.tomato.live.auth.UserPrincipal;
 import com.tomato.live.common.ApiException;
+import com.tomato.live.dispatch.DispatchQueue;
 import com.tomato.live.eval.RiderRepository;
 import com.tomato.live.eval.UserEntity;
 import com.tomato.live.eval.UserRepository;
@@ -10,6 +11,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.UUID;
 
@@ -19,14 +22,16 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
     private final RiderRepository riderRepository;
+    private final DispatchQueue dispatchQueue;
 
     public OrderService(
             OrderRepository orderRepository,
             UserRepository userRepository,
-            RiderRepository riderRepository) {
+            RiderRepository riderRepository,DispatchQueue dispatchQueue) {
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.riderRepository = riderRepository;
+        this.dispatchQueue=dispatchQueue;
     }
 
     public record CreateOrderResult(OrderEntity order, boolean created) {}
@@ -128,6 +133,16 @@ public class OrderService {
         OrderEntity saved = orderRepository.save(order);
 
         // TODO (Day 2): When nextStatus == READY, enqueue orderId to Redis dispatch queue!
+        if (nextStatus == OrderStatus.READY) {
+            UUID readyOrderId = saved.getId();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    dispatchQueue.enqueue(readyOrderId);
+                }
+            });
+        }
+
         // TODO (Day 3): Publish status update to Redis Pub/Sub for live SSE tracking!
 
         return saved;
