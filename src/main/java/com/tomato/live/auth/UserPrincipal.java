@@ -1,4 +1,5 @@
 package com.tomato.live.auth;
 
-public class UserPrincipal {
-}
+import java.util.UUID;
+
+public record UserPrincipal(UUID userId, Role role) {}
