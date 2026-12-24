@@ -11,6 +11,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 
 @Configuration
 @EnableMethodSecurity
@@ -30,14 +31,16 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/docs", "/docs/**",
-                                "/swagger-ui/**", "/v3/api-docs/**",
-                                "/api/eval/**",
-                                "/api/payments/webhook"
-                        ).permitAll()
-                        .anyRequest().authenticated()
-                )
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                .requestMatchers(
+                        "/docs", "/docs/**",
+                        "/swagger-ui/**", "/v3/api-docs/**",
+                        "/api/eval/**",
+                        "/api/payments/webhook"
+                ).permitAll()
+                .anyRequest().authenticated()
+        )
+
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) -> {
                             res.setStatus(401);

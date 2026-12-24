@@ -11,12 +11,15 @@ import com.tomato.live.order.OrderEntity;
 import com.tomato.live.order.OrderRepository;
 import com.tomato.live.order.OrderStatus;
 import com.tomato.live.rider.RiderLocationService;
+import com.tomato.live.tracking.TrackingPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -37,6 +40,7 @@ public class DispatchService {
     private final UserRepository userRepository;
     private final RiderLocationService locationService;
     private final DispatchQueue dispatchQueue;
+    private final TrackingPublisher trackingPublisher;
 
     public DispatchService(
             DispatchOfferRepository offerRepository,
@@ -44,13 +48,14 @@ public class DispatchService {
             RiderRepository riderRepository,
             UserRepository userRepository,
             RiderLocationService locationService,
-            DispatchQueue dispatchQueue) {
+            DispatchQueue dispatchQueue, TrackingPublisher trackingPublisher) {
         this.offerRepository = offerRepository;
         this.orderRepository = orderRepository;
         this.riderRepository = riderRepository;
         this.userRepository = userRepository;
         this.locationService = locationService;
         this.dispatchQueue = dispatchQueue;
+        this.trackingPublisher=trackingPublisher;
     }
 
     /**
@@ -185,6 +190,14 @@ public class DispatchService {
         riderRepository.save(rider);
 
         // TODO (Day 3): Publish RIDER_ASSIGNED event to Redis Pub/Sub for live SSE tracking
+
+        OrderEntity assignedOrder = order;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                trackingPublisher.publishOrderUpdate(assignedOrder);
+            }
+        });
 
         return offer;
     }

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import com.tomato.live.tracking.TrackingPublisher;
 
 import java.util.UUID;
 
@@ -23,15 +24,17 @@ public class OrderService {
     private final UserRepository userRepository;
     private final RiderRepository riderRepository;
     private final DispatchQueue dispatchQueue;
+    private final TrackingPublisher trackingPublisher;
 
     public OrderService(
             OrderRepository orderRepository,
             UserRepository userRepository,
-            RiderRepository riderRepository,DispatchQueue dispatchQueue) {
+            RiderRepository riderRepository,DispatchQueue dispatchQueue,TrackingPublisher trackingPublisher) {
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.riderRepository = riderRepository;
         this.dispatchQueue=dispatchQueue;
+        this.trackingPublisher=trackingPublisher;
     }
 
     public record CreateOrderResult(OrderEntity order, boolean created) {}
@@ -144,6 +147,18 @@ public class OrderService {
         }
 
         // TODO (Day 3): Publish status update to Redis Pub/Sub for live SSE tracking!
+        OrderEntity finalSaved = saved;
+        boolean enqueueDispatch = (nextStatus == OrderStatus.READY);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                if (enqueueDispatch) {
+                    dispatchQueue.enqueue(finalSaved.getId());
+                }
+                trackingPublisher.publishOrderUpdate(finalSaved);
+            }
+        });
+
 
         return saved;
     }

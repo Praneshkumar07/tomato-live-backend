@@ -3,6 +3,7 @@ package com.tomato.live.rider;
 import com.tomato.live.auth.Role;
 import com.tomato.live.auth.UserPrincipal;
 import com.tomato.live.common.ApiException;
+import com.tomato.live.tracking.TrackingPublisher;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -19,9 +20,11 @@ import java.util.UUID;
 public class RiderLocationController {
 
     private final RiderLocationService locationService;
+    private final TrackingPublisher trackingPublisher;
 
-    public RiderLocationController(RiderLocationService locationService) {
+    public RiderLocationController(RiderLocationService locationService,TrackingPublisher trackingPublisher) {
         this.locationService = locationService;
+        this.trackingPublisher=trackingPublisher;
     }
 
     public record LocationPingRequest(
