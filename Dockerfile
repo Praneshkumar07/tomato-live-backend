@@ -18,4 +18,13 @@ COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080
 
 # Cap JVM heap to 75% of container RAM to prevent OOM kills on 512MB cloud tiers
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:+UseG1GC", "-jar", "app.jar"]
+ENTRYPOINT ["java", \
+  "-Xms64m", \
+  "-Xmx224m", \
+  "-XX:MaxMetaspaceSize=128m", \
+  "-XX:ReservedCodeCacheSize=40m", \
+  "-XX:MaxDirectMemorySize=32m", \
+  "-Xss256k", \
+  "-XX:+UseSerialGC", \
+  "-XX:TieredStopAtLevel=1", \
+  "-jar", "app.jar"]
