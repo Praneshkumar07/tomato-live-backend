@@ -29,3 +29,11 @@ tomato:
     enabled: ${EVAL_HOOKS_ENABLED:true}   # Env flag required for POST /api/eval/actors
   payment:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
+  ai:
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    default-limit: ${RATE_LIMIT_DEFAULT_LIMIT:120}
+    support-limit: ${RATE_LIMIT_SUPPORT_LIMIT:20}
+    window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}

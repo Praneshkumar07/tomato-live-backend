@@ -88,4 +88,5 @@ public interface DispatchOfferRepository extends JpaRepository<DispatchOfferEnti
             @Param("pendingStatus") OfferStatus pendingStatus,
             @Param("now") Instant now
     );
+    List<DispatchOfferEntity> findByOrderIdOrderByCreatedAtAsc(UUID orderId);
 }
