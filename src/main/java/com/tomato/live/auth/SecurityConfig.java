@@ -34,15 +34,17 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
-                .requestMatchers(
-                        "/docs", "/docs/**",
-                        "/swagger-ui/**", "/v3/api-docs/**",
-                        "/api/eval/**",
-                        "/api/payments/webhook"
-                ).permitAll()
-                .anyRequest().authenticated()
-        )
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                        .requestMatchers(
+                                "/health",
+                                "/docs", "/docs/**",
+                                "/swagger-ui/**", "/v3/api-docs/**",
+                                "/api/eval/**",
+                                "/api/payments/webhook"
+                        ).permitAll()
+                        .anyRequest().authenticated()
+                )
+
 
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) -> {

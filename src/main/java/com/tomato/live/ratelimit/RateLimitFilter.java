@@ -47,6 +47,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (!enabled) return true;
         String path = request.getRequestURI();
         return path.startsWith("/docs")
+                ||path.equals("/health")
                 || path.startsWith("/swagger-ui")
                 || path.startsWith("/v3/api-docs")
                 || path.startsWith("/api/eval")

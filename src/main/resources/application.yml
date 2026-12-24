@@ -6,6 +6,9 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/tomato}
     username: ${DATABASE_USER:tomato}
     password: ${DATABASE_PASSWORD:tomato_dev_password}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      connection-timeout: 10000
   jpa:
     hibernate:
       ddl-auto: validate   # Flyway owns the schema; Hibernate only verifies it matches
@@ -34,6 +37,6 @@ tomato:
     gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
-    default-limit: ${RATE_LIMIT_DEFAULT_LIMIT:120}
+    default-limit: ${RATE_LIMIT_DEFAULT_LIMIT:1000}
     support-limit: ${RATE_LIMIT_SUPPORT_LIMIT:20}
     window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}
