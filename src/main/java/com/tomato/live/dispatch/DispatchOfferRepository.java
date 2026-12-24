@@ -83,10 +83,29 @@ public interface DispatchOfferRepository extends JpaRepository<DispatchOfferEnti
                     AND d.expiresAt > :now
               )
             """)
+//    List<UUID> findUnassignedReadyOrdersWithoutActiveOffer(
+//            @Param("readyStatus") OrderStatus readyStatus,
+//            @Param("pendingStatus") OfferStatus pendingStatus,
+//            @Param("now") Instant now
+//    );
+    List<DispatchOfferEntity> findByOrderIdOrderByCreatedAtAsc(UUID orderId);
+    @Query("""
+            SELECT o.id FROM OrderEntity o
+            WHERE o.status = :readyStatus
+              AND o.assignedRiderId IS NULL
+              AND o.readyAt >= :cutoff
+              AND NOT EXISTS (
+                  SELECT 1 FROM DispatchOfferEntity d
+                  WHERE d.orderId = o.id
+                    AND d.status = :pendingStatus
+                    AND d.expiresAt > :now
+              )
+            """)
     List<UUID> findUnassignedReadyOrdersWithoutActiveOffer(
             @Param("readyStatus") OrderStatus readyStatus,
             @Param("pendingStatus") OfferStatus pendingStatus,
-            @Param("now") Instant now
+            @Param("now") Instant now,
+            @Param("cutoff") Instant cutoff
     );
-    List<DispatchOfferEntity> findByOrderIdOrderByCreatedAtAsc(UUID orderId);
+
 }

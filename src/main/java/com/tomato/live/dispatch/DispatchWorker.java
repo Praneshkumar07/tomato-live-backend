@@ -4,6 +4,8 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -24,13 +26,13 @@ public class DispatchWorker {
         this.dispatchService = dispatchService;
     }
 
-    @PostConstruct
+    @EventListener(ApplicationReadyEvent.class)
     public void startWorkerLoop() {
         Thread.ofVirtual().name("dispatch-worker").start(() -> {
             log.info("Async dispatch worker started");
             while (running.get()) {
                 try {
-                    UUID orderId = dispatchQueue.dequeueBlocking(Duration.ofSeconds(2));
+                    UUID orderId = dispatchQueue.dequeueBlocking(Duration.ofSeconds(5));
                     if (orderId != null) {
                         dispatchService.dispatchOrder(orderId);
                     }
@@ -49,7 +51,7 @@ public class DispatchWorker {
         });
     }
 
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelay = 2000)
     public void runExpirySweeper() {
         try {
             dispatchService.sweepExpiredAndRetry();

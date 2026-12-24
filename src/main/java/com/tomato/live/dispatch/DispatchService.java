@@ -217,8 +217,10 @@ public class DispatchService {
             log.info("Offer {} expired; re-enqueued order {}", offer.getId(), offer.getOrderId());
         }
 
+        Instant cutoff = now.minus(Duration.ofMinutes(10));
         List<UUID> waitingOrders = offerRepository.findUnassignedReadyOrdersWithoutActiveOffer(
-                OrderStatus.READY, OfferStatus.PENDING, now);
+                OrderStatus.READY, OfferStatus.PENDING, now, cutoff);
+
         for (UUID orderId : waitingOrders) {
             dispatchQueue.enqueue(orderId);
         }
