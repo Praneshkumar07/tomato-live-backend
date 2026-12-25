@@ -23,9 +23,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
+import java.util.*;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class DispatchService {
@@ -82,14 +83,20 @@ public class DispatchService {
 
         for (double radiusKm : SEARCH_RADII_KM) {
             List<UUID> nearestRiders = locationService.findNearestOnlineRiders(pickupLat, pickupLng, radiusKm, 50);
+            List<UUID> candidates = nearestRiders.stream()
+                    .filter(id -> !alreadyTriedRiders.contains(id))
+                    .toList();
+            if (candidates.isEmpty()) {
+                continue;
+            }
 
-            for (UUID riderId : nearestRiders) {
-                if (alreadyTriedRiders.contains(riderId)) {
-                    continue;
-                }
+            // Use RiderEntity::getUserId if your RiderEntity primary-key getter is named getUserId
+            Map<UUID, RiderEntity> riderMap = riderRepository.findAllById(candidates).stream()
+                    .collect(Collectors.toMap(RiderEntity::getUserId, r -> r));
 
-                RiderEntity rider = riderRepository.findById(riderId).orElse(null);
-                if (rider == null) {
+            for (UUID riderId : candidates) {
+                RiderEntity rider = riderMap.get(riderId);
+                if (rider == null || rider.getActiveOrdersCount() >= rider.getCapacity()) {
                     continue;
                 }
 
@@ -113,6 +120,7 @@ public class DispatchService {
                 }
             }
         }
+
 
         log.debug("No eligible online rider available right now for order {}; sweeper will retry", orderId);
     }

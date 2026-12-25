@@ -14,37 +14,81 @@ import argparse
 import concurrent.futures
 import hashlib
 import hmac
+import http.client
 import json
 import random
 import threading
 import time
-import urllib.error
-import urllib.request
+import urllib.parse
 import uuid
 
 BASE_LAT = 12.9716
 BASE_LNG = 77.5946
 
+_thread_local = threading.local()
 
-def http_json(method, url, body=None, headers=None, timeout=30):
-    data = json.dumps(body).encode("utf-8") if body is not None else None
-    req_headers = {"Content-Type": "application/json"}
+
+def _get_conn(parsed, timeout):
+    key = (parsed.scheme, parsed.hostname, parsed.port)
+    conn = getattr(_thread_local, "conn", None)
+    if conn is not None and getattr(_thread_local, "conn_key", None) == key:
+        return conn
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+    if parsed.scheme == "https":
+        conn = http.client.HTTPSConnection(parsed.hostname, parsed.port or 443, timeout=timeout)
+    else:
+        conn = http.client.HTTPConnection(parsed.hostname, parsed.port or 80, timeout=timeout)
+    _thread_local.conn = conn
+    _thread_local.conn_key = key
+    return conn
+
+
+def _reset_conn():
+    conn = getattr(_thread_local, "conn", None)
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+    _thread_local.conn = None
+
+
+def http_json(method, url, body=None, headers=None, timeout=30, retries=3, raw_body=None):
+    parsed = urllib.parse.urlsplit(url)
+    path = parsed.path + (f"?{parsed.query}" if parsed.query else "")
+    if raw_body is not None:
+        data = raw_body.encode("utf-8") if isinstance(raw_body, str) else raw_body
+    else:
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+
+    req_headers = {"Content-Type": "application/json", "Connection": "keep-alive"}
     if headers:
         req_headers.update(headers)
-    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8")
-            return resp.status, (json.loads(raw) if raw else {})
-    except urllib.error.HTTPError as e:
-        raw = e.read().decode("utf-8")
+
+    last_err = None
+    for attempt in range(retries):
         try:
-            payload = json.loads(raw)
-        except Exception:
-            payload = {"raw": raw}
-        return e.code, payload
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        return 0, {"error": str(e)}
+            conn = _get_conn(parsed, timeout)
+            conn.request(method, path, body=data, headers=req_headers)
+            resp = conn.getresponse()
+            raw = resp.read().decode("utf-8")
+            if resp.will_close:
+                _reset_conn()
+            try:
+                payload = json.loads(raw) if raw else {}
+            except Exception:
+                payload = {"raw": raw}
+            return resp.status, payload
+        except (http.client.HTTPException, OSError, TimeoutError) as e:
+            last_err = e
+            _reset_conn()
+            if attempt < retries - 1:
+                time.sleep(0.2 * (attempt + 1) + random.uniform(0.0, 0.15))
+    return 0, {"error": str(last_err)}
 
 
 def sign_webhook(secret, raw_body_str):
@@ -176,7 +220,7 @@ def main():
         rest = restaurants[idx % len(restaurants)]
         total = round(random.uniform(150.0, 950.0), 2)
         d_lat = BASE_LAT + random.uniform(-0.025, 0.025)
-        d_lng = BASE_LAT + random.uniform(-0.025, 0.025)
+        d_lng = BASE_LNG + random.uniform(-0.025, 0.025)
 
         c, order = http_json(
             "POST",
@@ -196,18 +240,14 @@ def main():
             "data": {"order_id": order_id, "amount": total},
         }, separators=(",", ":"))
         sig = sign_webhook(args.webhook_secret, wh_body)
-        req = urllib.request.Request(
+        wc, wresp = http_json(
+            "POST",
             f"{base}/api/payments/webhook",
-            data=wh_body.encode("utf-8"),
-            headers={"Content-Type": "application/json", "X-Signature": sig},
-            method="POST",
+            headers={"X-Signature": sig},
+            raw_body=wh_body,
         )
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                if resp.status != 200:
-                    return False, f"Webhook failed: {resp.status}"
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as e:
-            return False, f"Webhook failed: {e}"
+        if wc != 200:
+            return False, f"Webhook failed: {wc} {wresp}"
 
         rest_auth = {"Authorization": f"Bearer {rest['token']}"}
         c1, r1 = http_json("POST", f"{base}/api/orders/{order_id}/status", {"status": "ACCEPTED"}, rest_auth)

@@ -10,6 +10,7 @@ import java.util.UUID;
 public class DispatchQueue {
 
     public static final String QUEUE_KEY = "dispatch:queue";
+    private static final String QUEUED_PREFIX = "dispatch:queued:";
     private final StringRedisTemplate redis;
 
     public DispatchQueue(StringRedisTemplate redis) {
@@ -17,11 +18,19 @@ public class DispatchQueue {
     }
 
     public void enqueue(UUID orderId) {
-        redis.opsForList().rightPush(QUEUE_KEY, orderId.toString());
+        String id = orderId.toString();
+        Boolean added = redis.opsForValue().setIfAbsent(QUEUED_PREFIX + id, "1", Duration.ofSeconds(30));
+        if (Boolean.TRUE.equals(added)) {
+            redis.opsForList().rightPush(QUEUE_KEY, id);
+        }
     }
 
     public UUID dequeueBlocking(Duration timeout) {
         String raw = redis.opsForList().leftPop(QUEUE_KEY, timeout);
-        return raw != null ? UUID.fromString(raw) : null;
+        if (raw == null) {
+            return null;
+        }
+        redis.delete(QUEUED_PREFIX + raw);
+        return UUID.fromString(raw);
     }
 }

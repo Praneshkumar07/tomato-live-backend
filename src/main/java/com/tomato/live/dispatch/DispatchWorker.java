@@ -28,30 +28,33 @@ public class DispatchWorker {
 
     @EventListener(ApplicationReadyEvent.class)
     public void startWorkerLoop() {
-        Thread.ofVirtual().name("dispatch-worker").start(() -> {
-            log.info("Async dispatch worker started");
-            while (running.get()) {
-                try {
-                    UUID orderId = dispatchQueue.dequeueBlocking(Duration.ofSeconds(5));
-                    if (orderId != null) {
-                        dispatchService.dispatchOrder(orderId);
-                    }
-                } catch (Exception ex) {
-                    if (running.get()) {
-                        log.error("Error in dispatch worker loop", ex);
-                        try {
-                            Thread.sleep(500);
-                        } catch (InterruptedException ignored) {
-                            Thread.currentThread().interrupt();
-                            break;
+        for (int i = 1; i <= 4; i++) {
+            final int workerNum = i;
+            Thread.ofVirtual().name("dispatch-worker-" + workerNum).start(() -> {
+                log.info("Async dispatch worker {} started", workerNum);
+                while (running.get()) {
+                    try {
+                        UUID orderId = dispatchQueue.dequeueBlocking(Duration.ofSeconds(5));
+                        if (orderId != null) {
+                            dispatchService.dispatchOrder(orderId);
+                        }
+                    } catch (Exception ex) {
+                        if (running.get()) {
+                            log.error("Error in dispatch worker loop", ex);
+                            try {
+                                Thread.sleep(500);
+                            } catch (InterruptedException ignored) {
+                                Thread.currentThread().interrupt();
+                                break;
+                            }
                         }
                     }
                 }
-            }
-        });
+            });
+        }
     }
 
-    @Scheduled(fixedDelay = 2000)
+    @Scheduled(fixedDelay = 3000)
     public void runExpirySweeper() {
         try {
             dispatchService.sweepExpiredAndRetry();
@@ -59,6 +62,7 @@ public class DispatchWorker {
             log.error("Error in expiry sweeper", ex);
         }
     }
+
 
     @PreDestroy
     public void stop() {
