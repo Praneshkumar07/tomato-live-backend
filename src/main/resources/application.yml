@@ -1,5 +1,8 @@
 server:
   port: ${PORT:8080}
+  tomcat:
+    accept-count: 500
+    max-keep-alive-requests: -1
 
 spring:
   datasource:
