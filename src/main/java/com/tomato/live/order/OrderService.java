@@ -147,17 +147,36 @@ public class OrderService {
         }
 
         // TODO (Day 3): Publish status update to Redis Pub/Sub for live SSE tracking!
+//        OrderEntity finalSaved = saved;
+//        boolean enqueueDispatch = (nextStatus == OrderStatus.READY);
+//        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+//            @Override
+//            public void afterCommit() {
+//                if (enqueueDispatch) {
+//                    dispatchQueue.enqueue(finalSaved.getId());
+//                }
+//                trackingPublisher.publishOrderUpdate(finalSaved);
+//            }
+//        });
+
         OrderEntity finalSaved = saved;
         boolean enqueueDispatch = (nextStatus == OrderStatus.READY);
+        boolean releaseTracking = (nextStatus == OrderStatus.DELIVERED || nextStatus == OrderStatus.CANCELLED)
+                && finalSaved.getAssignedRiderId() != null;
+
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
                 if (enqueueDispatch) {
                     dispatchQueue.enqueue(finalSaved.getId());
                 }
+                if (releaseTracking) {
+                    trackingPublisher.unregisterActiveOrder(finalSaved.getAssignedRiderId(), finalSaved.getId());
+                }
                 trackingPublisher.publishOrderUpdate(finalSaved);
             }
         });
+
 
 
         return saved;

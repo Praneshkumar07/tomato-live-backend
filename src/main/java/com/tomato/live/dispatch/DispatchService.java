@@ -191,13 +191,22 @@ public class DispatchService {
 
         // TODO (Day 3): Publish RIDER_ASSIGNED event to Redis Pub/Sub for live SSE tracking
 
+//        OrderEntity assignedOrder = order;
+//        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+//            @Override
+//            public void afterCommit() {
+//                trackingPublisher.publishOrderUpdate(assignedOrder);
+//            }
+//        });
         OrderEntity assignedOrder = order;
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
+                trackingPublisher.registerActiveOrder(riderId, assignedOrder.getId());
                 trackingPublisher.publishOrderUpdate(assignedOrder);
             }
         });
+
 
         return offer;
     }

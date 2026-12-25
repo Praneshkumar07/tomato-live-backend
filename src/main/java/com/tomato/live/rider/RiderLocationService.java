@@ -2,6 +2,8 @@ package com.tomato.live.rider;
 
 import org.springframework.data.geo.*;
 import org.springframework.data.redis.connection.RedisGeoCommands;
+import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -27,12 +29,25 @@ public class RiderLocationService {
      * Stores rider coordinates in Redis GEO and refreshes their 60s online heartbeat.
      * Zero PostgreSQL writes -> scales easily to 5-second pings across hundreds of riders.
      */
+//    public void updateLocation(UUID riderId, double lat, double lng) {
+//        String id = riderId.toString();
+//        // Note: Redis GEO / Spring Point takes (x = longitude, y = latitude)
+//        redis.opsForGeo().add(RIDERS_GEO_KEY, new Point(lng, lat), id);
+//        redis.opsForValue().set(ALIVE_PREFIX + id, "1", OFFLINE_TTL);
+//    }
     public void updateLocation(UUID riderId, double lat, double lng) {
         String id = riderId.toString();
-        // Note: Redis GEO / Spring Point takes (x = longitude, y = latitude)
-        redis.opsForGeo().add(RIDERS_GEO_KEY, new Point(lng, lat), id);
-        redis.opsForValue().set(ALIVE_PREFIX + id, "1", OFFLINE_TTL);
+        redis.executePipelined(new SessionCallback<>() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public Object execute(RedisOperations operations) {
+                operations.opsForGeo().add(RIDERS_GEO_KEY, new Point(lng, lat), id);
+                operations.opsForValue().set(ALIVE_PREFIX + id, "1", OFFLINE_TTL);
+                return null;
+            }
+        });
     }
+
 
     public Point getRiderLocation(UUID riderId) {
         List<Point> positions = redis.opsForGeo().position(RIDERS_GEO_KEY, riderId.toString());

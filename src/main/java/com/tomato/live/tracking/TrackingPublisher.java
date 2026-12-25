@@ -14,7 +14,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.List;
+import java.util.*;
 import java.util.UUID;
 
 @Service
@@ -91,15 +91,43 @@ public class TrackingPublisher {
      * Called on every 5-second rider location ping.
      * Fans out updated coordinates + recalculated ETA only to the rider's active orders.
      */
+//    public void publishRiderLocationUpdate(UUID riderId, double lat, double lng) {
+//        List<OrderEntity> activeOrders = orderRepository.findByAssignedRiderIdAndStatusIn(
+//                riderId, ACTIVE_TRACKING_STATUSES);
+//
+//        for (OrderEntity order : activeOrders) {
+//            TrackingEvent event = buildSnapshot(order, lat, lng);
+//            publish(order.getId(), event);
+//        }
+//    }
+    private static final String RIDER_ACTIVE_ORDERS_PREFIX = "rider:active_orders:";
+
+    public void registerActiveOrder(UUID riderId, UUID orderId) {
+        redis.opsForSet().add(RIDER_ACTIVE_ORDERS_PREFIX + riderId, orderId.toString());
+    }
+
+    public void unregisterActiveOrder(UUID riderId, UUID orderId) {
+        redis.opsForSet().remove(RIDER_ACTIVE_ORDERS_PREFIX + riderId, orderId.toString());
+    }
+
     public void publishRiderLocationUpdate(UUID riderId, double lat, double lng) {
-        List<OrderEntity> activeOrders = orderRepository.findByAssignedRiderIdAndStatusIn(
-                riderId, ACTIVE_TRACKING_STATUSES);
+        Set<String> activeOrderIds = redis.opsForSet().members(RIDER_ACTIVE_ORDERS_PREFIX + riderId);
+        if (activeOrderIds == null || activeOrderIds.isEmpty()) {
+            return; // Zero PostgreSQL queries for idle riders
+        }
+
+        List<UUID> ids = activeOrderIds.stream().map(UUID::fromString).toList();
+        List<OrderEntity> activeOrders = orderRepository.findAllById(ids);
 
         for (OrderEntity order : activeOrders) {
-            TrackingEvent event = buildSnapshot(order, lat, lng);
-            publish(order.getId(), event);
+            if (ACTIVE_TRACKING_STATUSES.contains(order.getStatus())) {
+                publish(order.getId(), buildSnapshot(order, lat, lng));
+            } else {
+                unregisterActiveOrder(riderId, order.getId());
+            }
         }
     }
+
 
     private void publish(UUID orderId, TrackingEvent event) {
         try {

@@ -64,3 +64,11 @@ CREATE TABLE processed_webhook_events (
     event_type VARCHAR(64) NOT NULL,
     processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+
+CREATE INDEX IF NOT EXISTS idx_orders_assigned_rider_status
+    ON orders (assigned_rider_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_orders_ready_unassigned
+    ON orders (status, ready_at)
+    WHERE assigned_rider_id IS NULL;

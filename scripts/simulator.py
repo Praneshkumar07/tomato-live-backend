@@ -26,7 +26,7 @@ BASE_LAT = 12.9716
 BASE_LNG = 77.5946
 
 
-def http_json(method, url, body=None, headers=None, timeout=15):
+def http_json(method, url, body=None, headers=None, timeout=30):
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req_headers = {"Content-Type": "application/json"}
     if headers:
@@ -43,6 +43,8 @@ def http_json(method, url, body=None, headers=None, timeout=15):
         except Exception:
             payload = {"raw": raw}
         return e.code, payload
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        return 0, {"error": str(e)}
 
 
 def sign_webhook(secret, raw_body_str):
@@ -104,6 +106,8 @@ def main():
         active = []
         last_ping = 0.0
 
+        time.sleep(random.uniform(0.0, 2.5))
+
         while not stop_event.is_set():
             now = time.time()
             # Move slightly and ping location every ~5 seconds
@@ -155,7 +159,7 @@ def main():
                     with lock:
                         errors.append(f"DELIVERED failed for {oid}: {c2} {r2}")
 
-            time.sleep(0.35)
+            time.sleep(1.5)
 
     print(f"[2/4] Starting {len(riders)} moving rider threads...")
     rider_threads = []
@@ -172,7 +176,7 @@ def main():
         rest = restaurants[idx % len(restaurants)]
         total = round(random.uniform(150.0, 950.0), 2)
         d_lat = BASE_LAT + random.uniform(-0.025, 0.025)
-        d_lng = BASE_LNG + random.uniform(-0.025, 0.025)
+        d_lng = BASE_LAT + random.uniform(-0.025, 0.025)
 
         c, order = http_json(
             "POST",
@@ -198,9 +202,12 @@ def main():
             headers={"Content-Type": "application/json", "X-Signature": sig},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            if resp.status != 200:
-                return False, f"Webhook failed: {resp.status}"
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                if resp.status != 200:
+                    return False, f"Webhook failed: {resp.status}"
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as e:
+            return False, f"Webhook failed: {e}"
 
         rest_auth = {"Authorization": f"Bearer {rest['token']}"}
         c1, r1 = http_json("POST", f"{base}/api/orders/{order_id}/status", {"status": "ACCEPTED"}, rest_auth)
@@ -214,7 +221,7 @@ def main():
 
     print(f"[3/4] Dispatching {args.orders} concurrent orders...")
     ready_orders = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         futures = [pool.submit(create_and_ready_order, i) for i in range(args.orders)]
         for f in concurrent.futures.as_completed(futures):
             ok, info = f.result()
