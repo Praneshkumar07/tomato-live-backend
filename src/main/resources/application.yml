@@ -37,7 +37,7 @@ tomato:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
   ai:
     gemini-api-key: ${GEMINI_API_KEY:}
-    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    gemini-model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
     default-limit: ${RATE_LIMIT_DEFAULT_LIMIT:1000}

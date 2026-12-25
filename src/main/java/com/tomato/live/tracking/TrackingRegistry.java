@@ -71,11 +71,13 @@ public class TrackingRegistry implements MessageListener {
             try {
                 emitter.send(SseEmitter.event()
                         .name("update")
-                        .data(jsonPayload, MediaType.APPLICATION_JSON));
+                        .data(jsonPayload, MediaType.TEXT_PLAIN));
             } catch (Exception ex) {
+                log.debug("Removing SSE emitter for order {} after send error: {}", orderId, ex.getMessage());
                 removeEmitter(orderId, emitter);
             }
         }
+
     }
 
     /**

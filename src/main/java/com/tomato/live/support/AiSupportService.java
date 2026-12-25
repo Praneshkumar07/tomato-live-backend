@@ -37,7 +37,7 @@ public class AiSupportService {
             SupportTools supportTools,
             ObjectMapper objectMapper,
             @Value("${tomato.ai.gemini-api-key:}") String geminiApiKey,
-            @Value("${tomato.ai.gemini-model:gemini-2.5-flash}") String geminiModel) {
+            @Value("${tomato.ai.gemini-model:gemini-3.5-flash-lite}") String geminiModel) {
         this.supportTools = supportTools;
         this.objectMapper = objectMapper;
         this.restClient = RestClient.create();
@@ -172,30 +172,26 @@ public class AiSupportService {
     }
 
     private List buildToolDeclarations() {
-        Map<String, Object> emptyParams = Map.of("type", "OBJECT", "properties", Map.of());
         return List.of(
                 Map.of(
                         "name", "get_order_details",
-                        "description", "Returns the real order status, payment status, assigned rider, and lifecycle timestamps.",
-                        "parameters", emptyParams
+                        "description", "Returns the real order status, payment status, assigned rider, and lifecycle timestamps."
                 ),
                 Map.of(
                         "name", "get_live_tracking",
-                        "description", "Returns live rider coordinates, whether the rider is online, distance remaining in km, and ETA in minutes.",
-                        "parameters", emptyParams
+                        "description", "Returns live rider coordinates, whether the rider is online, distance remaining in km, and ETA in minutes."
                 ),
                 Map.of(
                         "name", "get_dispatch_history",
-                        "description", "Returns how many dispatch offers were sent, expired, pending, or accepted for this order.",
-                        "parameters", emptyParams
+                        "description", "Returns how many dispatch offers were sent, expired, pending, or accepted for this order."
                 ),
                 Map.of(
                         "name", "classify_delay_reason",
-                        "description", "Classifies why an order is delayed for operations with severity and recommended action.",
-                        "parameters", emptyParams
+                        "description", "Classifies why an order is delayed for operations with severity and recommended action."
                 )
         );
     }
+
 
     private String buildGroundedFallbackAnswer(
             OrderEntity order,
