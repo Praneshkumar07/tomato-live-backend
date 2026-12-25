@@ -43,8 +43,7 @@ public class RiderLocationController {
         }
 
         locationService.updateLocation(id, req.lat(), req.lng());
-
-        // TODO (Day 3): Publish live location + ETA to Redis Pub/Sub for this rider's active orders
+        trackingPublisher.publishRiderLocationUpdate(id, req.lat(), req.lng());
 
         return Map.of("status", "ok", "rider_id", id);
     }

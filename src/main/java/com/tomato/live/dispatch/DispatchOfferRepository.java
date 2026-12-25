@@ -71,24 +71,9 @@ public interface DispatchOfferRepository extends JpaRepository<DispatchOfferEnti
             @Param("now") Instant now
     );
 
-    // READY orders with no rider and no active PENDING offer (catches orders when all riders were briefly busy)
-    @Query("""
-            SELECT o.id FROM OrderEntity o
-            WHERE o.status = :readyStatus
-              AND o.assignedRiderId IS NULL
-              AND NOT EXISTS (
-                  SELECT 1 FROM DispatchOfferEntity d
-                  WHERE d.orderId = o.id
-                    AND d.status = :pendingStatus
-                    AND d.expiresAt > :now
-              )
-            """)
-//    List<UUID> findUnassignedReadyOrdersWithoutActiveOffer(
-//            @Param("readyStatus") OrderStatus readyStatus,
-//            @Param("pendingStatus") OfferStatus pendingStatus,
-//            @Param("now") Instant now
-//    );
     List<DispatchOfferEntity> findByOrderIdOrderByCreatedAtAsc(UUID orderId);
+
+    // READY orders with no rider and no active PENDING offer (bounded to recent cutoff)
     @Query("""
             SELECT o.id FROM OrderEntity o
             WHERE o.status = :readyStatus
@@ -107,5 +92,4 @@ public interface DispatchOfferRepository extends JpaRepository<DispatchOfferEnti
             @Param("now") Instant now,
             @Param("cutoff") Instant cutoff
     );
-
 }

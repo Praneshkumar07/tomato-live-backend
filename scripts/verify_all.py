@@ -166,7 +166,7 @@ class SseCollector:
             event_name = None
             data_lines = []
             while not self._stop.is_set():
-                line_bytes = resp.fp.readline()
+                line_bytes = resp.readline()
                 if not line_bytes:
                     break
                 line = line_bytes.decode("utf-8", errors="replace").rstrip("\r\n")
